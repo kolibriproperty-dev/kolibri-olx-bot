@@ -1,0 +1,41 @@
+name: OLX -> Telegram
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # кожні 15 хвилин (GitHub може запізнюватися на кілька хвилин)
+  workflow_dispatch:          # кнопка «Run workflow» для ручного запуску
+
+permissions:
+  contents: write             # щоб зберегти seen.json у репозиторій
+
+concurrency:
+  group: olx-bot
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Перевірити OLX і надіслати нові оголошення
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python olx_bot.py
+
+      - name: Зберегти список надісланих
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain seen.json)" ]; then
+            git config user.name "olx-bot"
+            git config user.email "olx-bot@users.noreply.github.com"
+            git add seen.json
+            git commit -m "update seen.json"
+            git push
+          fi
